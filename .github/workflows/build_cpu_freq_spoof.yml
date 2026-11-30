@@ -65,7 +65,7 @@ jobs:
           # 造一份假的 Module.symvers：让 modpost 有符号可查、vermagic 带 modversions
           # 运行时内核不校验 CRC（样本 .ko 的 __versions 就是空的）
           for s in register_kprobe unregister_kprobe _printk param_ops_int param_ops_uint module_layout; do
-            printf '0x00000000\t%s\tvmlinux\tEXPORT_SYMBOL\n' "$s"
+            printf '0x00000000\t%s\tvmlinux\tEXPORT_SYMBOL\t\n' "$s"
           done > out/Module.symvers
           echo "--- stub Module.symvers ---"; cat out/Module.symvers
           make -j$(nproc) O=out modules_prepare
@@ -86,5 +86,6 @@ jobs:
             cpu_freq_spoof/*.ko
             mini_mod/*.ko
           if-no-files-found: error
+
 
 
