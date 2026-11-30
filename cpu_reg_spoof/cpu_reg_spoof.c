@@ -38,7 +38,7 @@ static struct kprobe kp_boot = { .symbol_name = "kallsyms_lookup_name" };
 struct reg_patch {
 	const char *sym;
 	struct kobj_attribute *ka;
-	ssize_t (*orig_show)(struct kobject *, struct attribute *, char *);
+	ssize_t (*orig_show)(struct kobject *, struct kobj_attribute *, char *);
 };
 
 static struct reg_patch patches[] = {
@@ -72,12 +72,12 @@ static unsigned int midr_for(int cpu)
 	return midr_c;
 }
 
-static ssize_t spoof_show(struct kobject *kobj, struct attribute *attr, char *buf)
+static ssize_t spoof_show(struct kobject *kobj, struct kobj_attribute *attr, char *buf)
 {
 	int cpu = cpu_id_of(kobj);
 	unsigned long long val = 0;
 
-	if (!strcmp(attr->name, "midr_el1"))
+	if (!strcmp(attr->attr.name, "midr_el1"))
 		val = midr_for(cpu);
 	/* revidr_el1 / smidr_el1 真机都是 0 */
 
