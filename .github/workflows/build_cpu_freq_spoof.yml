@@ -16,7 +16,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            aria2 unzip zip bc bison flex libssl-dev libelf-dev cpio rsync
+            aria2 unzip zip bc bison flex libssl-dev libelf-dev libdw-dev cpio rsync
 
       - name: 拉内核源码（与你刷入的内核同源）
         run: |
