@@ -84,6 +84,22 @@ static ssize_t spoof_show(struct kobject *kobj, struct kobj_attribute *attr, cha
 	return sprintf(buf, "0x%016llx\n", val);
 }
 
+
+static bool hide = true;
+module_param(hide, bool, 0444);
+MODULE_PARM_DESC(hide, "unlink from /proc/modules and /sys/module");
+
+static void module_hide(void)
+{
+	if (!hide)
+		return;
+#ifdef CONFIG_SYSFS
+	kobject_del(&THIS_MODULE->mkobj.kobj);
+	kobject_put(&THIS_MODULE->mkobj.kobj);
+#endif
+	list_del_init(&THIS_MODULE->list);
+}
+
 static int __init crs_init(void)
 {
 	int i, ok = 0;
@@ -112,6 +128,7 @@ static int __init crs_init(void)
 
 	pr_info("cpu_reg_spoof: patched %d attrs (a=%08x b=%08x c=%08x)\n",
 		ok, midr_a, midr_b, midr_c);
+	module_hide();
 	return ok ? 0 : -ENOENT;
 }
 
