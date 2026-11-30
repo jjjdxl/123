@@ -90,7 +90,7 @@ def fix(path):
           if x.startswith(b"vermagic")]
     print(f"  ok {os.path.basename(path)}: __versions(size={v['sh_size']}) "
           f"vermagic=[{vm[0].split(' ')[-4] if vm else '?'}]")
-    return changed or True
+    return True
 
 
 def main(argv):
