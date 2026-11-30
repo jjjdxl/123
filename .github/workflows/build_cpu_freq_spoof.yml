@@ -54,10 +54,13 @@ jobs:
           cd common
           make -j$(nproc) O=out gki_defconfig
 
-          # 与你刷入的内核对齐：关掉 MODVERSIONS / 模块签名
-          # （样本 .ko 的 __versions 是空的，说明运行时内核没开这些校验）
+          # 关键：让 vermagic 与运行内核逐字一致
+          #   1) zip 没有 .git，setlocalversion 取不到 -g<hash>，这里硬编 LOCALVERSION
+          #   2) 保留 MODVERSIONS=y（vermagic 里才有 "modversions"），但没 symvers，
+          #      靠 KBUILD_MODPOST_WARN 放行 —— 这样 __versions 为空，和样本 .ko 一致
           ./scripts/config --file out/.config \
-              -d MODVERSIONS -d MODULE_SIG -d MODULE_SIG_ALL -d MODULE_SIG_FORCE
+              -d MODULE_SIG -d MODULE_SIG_ALL -d MODULE_SIG_FORCE \
+              --set-str LOCALVERSION "-android16-6-g7704a1ae279b-ab15213644-4k"
           make -j$(nproc) O=out olddefconfig
           make -j$(nproc) O=out modules_prepare
 
