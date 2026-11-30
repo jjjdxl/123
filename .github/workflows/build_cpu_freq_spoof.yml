@@ -52,18 +52,12 @@ jobs:
           sed -i 's/ -dirty//g' common/scripts/setlocalversion
 
           cd common
-          make -j$(nproc) O=out gki_defconfig
+          mkdir -p out
+          cp "$GITHUB_WORKSPACE/device_defconfig" out/.config
 
-          # 关键：让 vermagic 与运行内核逐字一致
-          #   1) zip 没有 .git，setlocalversion 取不到 -g<hash>，这里硬编 LOCALVERSION
-          #   2) 保留 MODVERSIONS=y（vermagic 里才有 "modversions"），但没 symvers，
-          #      靠 KBUILD_MODPOST_WARN 放行 —— 这样 __versions 为空，和样本 .ko 一致
-          ./scripts/config --file out/.config \
-              -d MODULE_SIG -d MODULE_SIG_ALL -d MODULE_SIG_FORCE \
-              --set-str LOCALVERSION "-android16-6-g7704a1ae279b-ab15213644-4k"
+          # 用设备真实 config；只关签名与 MODVERSIONS（无 symvers，vermagic 之后本地补）
+          ./scripts/config --file out/.config -d MODULE_SIG -d MODULE_SIG_ALL -d MODULE_SIG_FORCE -d MODVERSIONS
           make -j$(nproc) O=out olddefconfig
-          # 造一份假的 Module.symvers：让 modpost 有符号可查、vermagic 带 modversions
-          # 运行时内核不校验 CRC（样本 .ko 的 __versions 就是空的）
           for s in register_kprobe unregister_kprobe _printk param_ops_int param_ops_uint module_layout; do
             printf '0x00000000\t%s\tvmlinux\tEXPORT_SYMBOL\t\n' "$s"
           done > out/Module.symvers
