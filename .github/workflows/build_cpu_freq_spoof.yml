@@ -53,10 +53,17 @@ jobs:
 
           cd common
           make -j$(nproc) O=out gki_defconfig
+
+          # 与你刷入的内核对齐：关掉 MODVERSIONS / 模块签名
+          # （样本 .ko 的 __versions 是空的，说明运行时内核没开这些校验）
+          ./scripts/config --file out/.config \
+              -d MODVERSIONS -d MODULE_SIG -d MODULE_SIG_ALL -d MODULE_SIG_FORCE
+          make -j$(nproc) O=out olddefconfig
           make -j$(nproc) O=out modules_prepare
 
           # 外部模块
-          make -j$(nproc) O=out M="$GITHUB_WORKSPACE/cpu_freq_spoof" modules
+          make -j$(nproc) O=out M="$GITHUB_WORKSPACE/cpu_freq_spoof" \
+               KBUILD_MODPOST_WARN=1 modules
 
           echo "--- 产物 ---"
           ls -l "$GITHUB_WORKSPACE/cpu_freq_spoof/"*.ko
