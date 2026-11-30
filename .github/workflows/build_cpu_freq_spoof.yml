@@ -1,0 +1,70 @@
+name: build cpu_freq_spoof
+
+# 手动触发：仓库页面 → Actions → build cpu_freq_spoof → Run workflow
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            aria2 unzip zip bc bison flex libssl-dev libelf-dev cpio rsync
+
+      - name: 拉内核源码（与你刷入的内核同源）
+        run: |
+          aria2c -s16 -x16 -k1M \
+            https://github.com/cctv18/android_kernel_common_oneplus_sm8850/archive/refs/heads/oneplus/sm8850_b_16.0_pad_3_pro.zip \
+            -o common.zip
+          unzip -q common.zip
+          mv android_kernel_common_oneplus_sm8850-oneplus-sm8850_b_16.0_pad_3_pro common
+          rm -f common.zip
+
+      - name: 拉 LLVM-Clang19 工具链
+        run: |
+          mkdir -p clang19 rust build-tools
+          B=https://github.com/cctv18/oneplus_sm8650_toolchain/releases/download/LLVM-Clang19-r536225
+          aria2c -s16 -x16 "$B/clang-r536225.zip" -o clang.zip
+          unzip -q clang.zip -d clang19
+          aria2c -s16 -x16 "$B/rust.zip" -o rust.zip
+          unzip -q rust.zip -d rust
+          aria2c -s16 -x16 "$B/build-tools.zip" -o bt.zip
+          unzip -q bt.zip -d build-tools
+          rm -f clang.zip rust.zip bt.zip
+
+      - name: 编译内核头 + 模块
+        run: |
+          set -e
+          export PATH="$PWD/clang19/bin:$PWD/build-tools/bin:$PWD/rust/bin:$PATH"
+          export LIBCLANG_PATH="$PWD/clang19/lib"
+          export ARCH=arm64 SUBARCH=arm64
+          export LLVM=1 LLVM_IAS=1
+          export CROSS_COMPILE=aarch64-linux-gnu-
+
+          # 去掉 -dirty 后缀，保证 vermagic 与已刷入内核一致
+          sed -i 's/ -dirty//g' common/scripts/setlocalversion
+
+          cd common
+          make -j$(nproc) O=out gki_defconfig
+          make -j$(nproc) O=out modules_prepare
+
+          # 外部模块
+          make -j$(nproc) O=out M="$GITHUB_WORKSPACE/cpu_freq_spoof" modules
+
+          echo "--- 产物 ---"
+          ls -l "$GITHUB_WORKSPACE/cpu_freq_spoof/"*.ko
+          modinfo "$GITHUB_WORKSPACE/cpu_freq_spoof/cpu_freq_spoof.ko" | grep -E "vermagic|name|license"
+
+      - name: 上传 .ko
+        uses: actions/upload-artifact@v4
+        with:
+          name: cpu_freq_spoof-ko
+          path: cpu_freq_spoof/*.ko
+          if-no-files-found: error
