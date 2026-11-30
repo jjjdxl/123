@@ -1,6 +1,5 @@
-name: build cpu_freq_spoof
+name: build kernel modules
 
-# 手动触发：仓库页面 → Actions → build cpu_freq_spoof → Run workflow
 on:
   workflow_dispatch:
 
@@ -16,9 +15,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            aria2 unzip zip bc bison flex libssl-dev libelf-dev libdw-dev cpio rsync
+            aria2 unzip zip bc bison flex libssl-dev libelf-dev libdw-dev cpio rsync python3-pyelftools
 
-      - name: 拉内核源码（与你刷入的内核同源）
+      - name: 拉内核源码
         run: |
           aria2c -s16 -x16 -k1M \
             https://github.com/cctv18/android_kernel_common_oneplus_sm8850/archive/refs/heads/oneplus/sm8850_b_16.0_pad_3_pro.zip \
@@ -27,7 +26,7 @@ jobs:
           mv android_kernel_common_oneplus_sm8850-oneplus-sm8850_b_16.0_pad_3_pro common
           rm -f common.zip
 
-      - name: 拉 LLVM-Clang19 工具链
+      - name: 拉工具链
         run: |
           mkdir -p clang19 rust build-tools
           B=https://github.com/cctv18/oneplus_sm8650_toolchain/releases/download/LLVM-Clang19-r536225
@@ -39,51 +38,40 @@ jobs:
           unzip -q bt.zip -d build-tools
           rm -f clang.zip rust.zip bt.zip
 
-      - name: 编译内核头 + 模块
+      - name: 编译
         run: |
           set -e
           export PATH="$PWD/clang19/bin:$PWD/build-tools/bin:$PWD/rust/bin:$PATH"
           export LIBCLANG_PATH="$PWD/clang19/lib"
-          export ARCH=arm64 SUBARCH=arm64
-          export LLVM=1 LLVM_IAS=1
+          export ARCH=arm64 SUBARCH=arm64 LLVM=1 LLVM_IAS=1
           export CROSS_COMPILE=aarch64-linux-gnu-
-
-          # 去掉 -dirty 后缀，保证 vermagic 与已刷入内核一致
-          sed -i 's/ -dirty//g' common/scripts/setlocalversion
 
           cd common
           mkdir -p out
+          # 用设备真实 config（vermagic / 结构体布局与运行内核一致）
           cp "$GITHUB_WORKSPACE/device_defconfig" out/.config
-
-          # 用设备真实 config；只关签名与 MODVERSIONS（无 symvers，vermagic 之后本地补）
-          ./scripts/config --file out/.config -d MODULE_SIG -d MODULE_SIG_ALL -d MODULE_SIG_FORCE -d MODVERSIONS
+          ./scripts/config --file out/.config \
+              -d MODULE_SIG -d MODULE_SIG_ALL -d MODULE_SIG_FORCE -d MODVERSIONS
           make -j$(nproc) O=out olddefconfig
-          for s in register_kprobe unregister_kprobe _printk param_ops_int param_ops_uint module_layout; do
+
+          # 假 symvers：modpost 有符号可查即可（运行时不做 CRC 校验）
+          for s in register_kprobe unregister_kprobe _printk kallsyms_lookup_name; do
             printf '0x00000000\t%s\tvmlinux\tEXPORT_SYMBOL\t\n' "$s"
           done > out/Module.symvers
-          echo "--- stub Module.symvers ---"; cat out/Module.symvers
+
           make -j$(nproc) O=out modules_prepare
+          for m in cpu_freq_spoof cpu_reg_spoof; do
+            make -j$(nproc) O=out M="$GITHUB_WORKSPACE/$m" KBUILD_MODPOST_WARN=1 modules
+          done
 
-          # 外部模块
-          make -j$(nproc) O=out M="$GITHUB_WORKSPACE/cpu_freq_spoof" KBUILD_MODPOST_WARN=1 modules
-          make -j$(nproc) O=out M="$GITHUB_WORKSPACE/mini_mod" KBUILD_MODPOST_WARN=1 modules
-          make -j$(nproc) O=out M="$GITHUB_WORKSPACE/cpu_freq_nop" KBUILD_MODPOST_WARN=1 modules
+      - name: 后处理（补 vermagic + 空 __versions）
+        run: python3 fixmod.py cpu_freq_spoof cpu_reg_spoof
 
-          echo "--- 产物 ---"
-          ls -l "$GITHUB_WORKSPACE/cpu_freq_spoof/"*.ko
-          modinfo "$GITHUB_WORKSPACE/cpu_freq_spoof/cpu_freq_spoof.ko" | grep -E "vermagic|name|license"
-
-      - name: 上传 .ko
+      - name: 上传
         uses: actions/upload-artifact@v4
         with:
-          name: cpu_freq_spoof-ko
+          name: kmods
           path: |
             cpu_freq_spoof/*.ko
-            mini_mod/*.ko
-            cpu_freq_nop/*.ko
+            cpu_reg_spoof/*.ko
           if-no-files-found: error
-
-
-
-
-
