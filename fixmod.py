@@ -19,6 +19,7 @@ import sys
 from elftools.elf.elffile import ELFFile
 
 VERMAGIC_TAIL = "SMP preempt mod_unload modversions aarch64"
+SHORT_VERMAGIC = "vermagic=6.12.58 SMP preempt mod_unload modversions aarch64"
 
 
 def fix(path):
@@ -40,23 +41,28 @@ def fix(path):
     mi = e.get_section_by_name(".modinfo")
     off, size = mi["sh_offset"], mi["sh_size"]
     entries = [x.decode() for x in bytes(raw[off:off + size]).split(b"\0") if x]
-    new_entries = []
-    changed = False
+    def build(vm):
+        out = [vm if x.startswith("vermagic=") else x for x in entries
+               if not x.startswith("parm=")]
+        return b"\0".join(s.encode() for s in out) + b"\0"
+
+    blob = None
     for x in entries:
-        if x.startswith("vermagic=") and "modversions" not in x:
-            head = x.split(" ")[0]              # vermagic=6.12.58-...
-            x = head + " " + VERMAGIC_TAIL
-            changed = True
-        new_entries.append(x)
-    blob = b"\0".join(s.encode() for s in new_entries) + b"\0"
+        if x.startswith("vermagic="):
+            head = x.split(" ")[0]                    # vermagic=6.12.58-...
+            for cand in (head + " " + VERMAGIC_TAIL,  # 完整
+                         SHORT_VERMAGIC):              # 空间不够时用短的
+                b = build(cand)
+                if len(b) <= size:
+                    blob = b
+                    break
+            break
+    if blob is None:
+        blob = build(SHORT_VERMAGIC)
     if len(blob) > size:
-        # 空间不够：丢掉 parm= 长描述
-        new_entries = [x for x in new_entries if not x.startswith("parm=")]
-        blob = b"\0".join(s.encode() for s in new_entries) + b"\0"
-    if len(blob) > size:
-        print(f"  ! {os.path.basename(path)}: .modinfo 空间不足，跳过 vermagic")
-        return False
-    raw[off:off + size] = blob + b"\0" * (size - len(blob))
+        print(f"  ! {os.path.basename(path)}: .modinfo 实在放不下，跳过 vermagic")
+    else:
+        raw[off:off + size] = blob + b"\0" * (size - len(blob))
 
     # 2) 空 __versions
     if e.get_section_by_name("__versions") is None:
