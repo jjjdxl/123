@@ -66,7 +66,7 @@ jobs:
 
           # 外部模块
           make -j$(nproc) O=out M="$GITHUB_WORKSPACE/cpu_freq_spoof" KBUILD_MODPOST_WARN=1 modules
-          make -j$(nproc) O=out M="$GITHUB_WORKSPACE/mini_mod" KBUILD_MODPOST_WARN=1 modules
+          make -j$(nproc) O=out M="$GITHUB_WORKSPACE/mini_mod" KBUILD_MODPOST_WARN=1 modules`n          make -j$(nproc) O=out M="$GITHUB_WORKSPACE/cpu_freq_nop" KBUILD_MODPOST_WARN=1 modules
 
           echo "--- 产物 ---"
           ls -l "$GITHUB_WORKSPACE/cpu_freq_spoof/"*.ko
@@ -79,7 +79,9 @@ jobs:
           path: |
             cpu_freq_spoof/*.ko
             mini_mod/*.ko
+            cpu_freq_nop/*.ko
           if-no-files-found: error
+
 
 
 
