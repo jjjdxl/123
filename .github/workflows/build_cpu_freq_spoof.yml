@@ -60,12 +60,12 @@ jobs:
           done > out/Module.symvers
 
           make -j$(nproc) O=out modules_prepare
-          for m in cpu_freq_spoof cpu_reg_spoof cpuinfo_own; do
+          for m in cpu_freq_spoof cpu_reg_spoof cpuinfo_own gpu_spoof; do
             make -j$(nproc) O=out M="$GITHUB_WORKSPACE/$m" KBUILD_MODPOST_WARN=1 modules
           done
 
       - name: 后处理（补 vermagic + 空 __versions）
-        run: python3 fixmod.py cpu_freq_spoof cpu_reg_spoof cpuinfo_own
+        run: python3 fixmod.py cpu_freq_spoof cpu_reg_spoof cpuinfo_own gpu_spoof
 
       - name: 上传
         uses: actions/upload-artifact@v4
@@ -75,5 +75,7 @@ jobs:
             cpu_freq_spoof/*.ko
             cpu_reg_spoof/*.ko
             cpuinfo_own/*.ko
+            gpu_spoof/*.ko
           if-no-files-found: error
+
 
