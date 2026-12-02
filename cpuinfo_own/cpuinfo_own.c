@@ -54,7 +54,7 @@ module_param(rev_a, uint, 0444);
 module_param(rev_b, uint, 0444);
 module_param(rev_c, uint, 0444);
 
-static char *hardware = "HUAWEI Kirin9000s";
+static char *hardware = "HiSilicon Kirin 9000s";
 module_param(hardware, charp, 0444);
 
 static char *features =
@@ -90,6 +90,10 @@ static int build_text(void)
 		return -ENOMEM;
 	p = cpuinfo_text;
 
+	/* 关键：Hardware 必须在首个 processor 之前，
+	 * 否则 UE4 的解析器会给它加 "<idx>:" 前缀，等于拿不到 */
+	n += scnprintf(p + n, MAX_TEXT - n, "Hardware\t: %s\n", hardware);
+
 	for (i = 0; i < cores; i++) {
 		unsigned int impl, part, var, rev;
 
@@ -109,7 +113,6 @@ static int build_text(void)
 		if (n >= MAX_TEXT - 256)
 			break;
 	}
-	n += scnprintf(p + n, MAX_TEXT - n, "Hardware\t: %s\n", hardware);
 	return 0;
 }
 
