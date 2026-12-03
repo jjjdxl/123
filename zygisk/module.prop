@@ -1,0 +1,6 @@
+id=gpu_spoof_zygisk
+name=GPU Spoof (Zygisk)
+version=v1.0
+versionCode=100
+author=YG
+description=进程内替换 GL/EGL 字符串（GLES20.glGetString / EGL14.eglQueryString）
