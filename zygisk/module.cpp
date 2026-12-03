@@ -21,6 +21,7 @@
 #include <fcntl.h>
 
 #include "zygisk.hpp"
+#include "vulkan_spoof.h"
 
 #define LOG_TAG "GpuSpoofZygisk"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -222,6 +223,8 @@ public:
                 reinterpret_cast<jstring (*)(JNIEnv *, jclass, jint)>(m4[0].fnPtr);
             LOGI("hooked GLES30.glGetString");
         }
+
+        vulkan_spoof_init();
 
         LOGI("hook done (renderer=%s)", g_cfg.renderer.c_str());
     }
