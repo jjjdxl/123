@@ -90,10 +90,6 @@ static int build_text(void)
 		return -ENOMEM;
 	p = cpuinfo_text;
 
-	/* 关键：Hardware 必须在首个 processor 之前，
-	 * 否则 UE4 的解析器会给它加 "<idx>:" 前缀，等于拿不到 */
-	n += scnprintf(p + n, MAX_TEXT - n, "Hardware\t: %s\n", hardware);
-
 	for (i = 0; i < cores; i++) {
 		unsigned int impl, part, var, rev;
 
@@ -113,6 +109,9 @@ static int build_text(void)
 		if (n >= MAX_TEXT - 256)
 			break;
 	}
+	/* Hardware 放在末尾：和真机 dump 的排版一致（UE4 会因此拿不到该字段，
+	 * 但那段代码只打 Warning，不阻断） */
+	n += scnprintf(p + n, MAX_TEXT - n, "Hardware\t: %s\n", hardware);
 	return 0;
 }
 
