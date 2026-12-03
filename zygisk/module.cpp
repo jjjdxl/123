@@ -100,6 +100,8 @@ static void load_config(int module_dir_fd)
 /* ---- 原始实现 ---- */
 static jstring (*orig_gles_glGetString)(JNIEnv *, jclass, jint) = nullptr;
 static jstring (*orig_egl_eglQueryString)(JNIEnv *, jclass, jobject, jint) = nullptr;
+static jstring (*orig_gles10_glGetString)(JNIEnv *, jclass, jint) = nullptr;
+static jstring (*orig_gles30_glGetString)(JNIEnv *, jclass, jint) = nullptr;
 
 static jstring hook_glGetString(JNIEnv *env, jclass clazz, jint name)
 {
@@ -113,6 +115,8 @@ static jstring hook_glGetString(JNIEnv *env, jclass clazz, jint name)
         return env->NewStringUTF(fake);
     }
     if (orig_gles_glGetString) return orig_gles_glGetString(env, clazz, name);
+    if (orig_gles30_glGetString) return orig_gles30_glGetString(env, clazz, name);
+    if (orig_gles10_glGetString) return orig_gles10_glGetString(env, clazz, name);
     return nullptr;
 }
 
@@ -195,6 +199,26 @@ public:
             LOGI("hooked EGL14.eglQueryString");
         } else {
             LOGE("EGL14.eglQueryString not found");
+        }
+
+        JNINativeMethod m3[] = {
+            {(char *)"glGetString", (char *)"(I)Ljava/lang/String;", (void *)hook_glGetString},
+        };
+        api->hookJniNativeMethods(env, "android/opengl/GLES10", m3, 1);
+        if (m3[0].fnPtr) {
+            orig_gles10_glGetString =
+                reinterpret_cast<jstring (*)(JNIEnv *, jclass, jint)>(m3[0].fnPtr);
+            LOGI("hooked GLES10.glGetString");
+        }
+
+        JNINativeMethod m4[] = {
+            {(char *)"glGetString", (char *)"(I)Ljava/lang/String;", (void *)hook_glGetString},
+        };
+        api->hookJniNativeMethods(env, "android/opengl/GLES30", m4, 1);
+        if (m4[0].fnPtr) {
+            orig_gles30_glGetString =
+                reinterpret_cast<jstring (*)(JNIEnv *, jclass, jint)>(m4[0].fnPtr);
+            LOGI("hooked GLES30.glGetString");
         }
 
         LOGI("hook done (renderer=%s)", g_cfg.renderer.c_str());
