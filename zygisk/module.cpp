@@ -149,7 +149,8 @@ public:
             name = env->GetStringUTFChars(args->nice_name, nullptr);
 
         LOGI("preAppSpecialize: nice_name=[%s] target=[%s]", name ? name : "(null)", g_cfg.pkg.c_str());
-        bool hit = name && (g_cfg.pkg == name);
+        /* 前缀匹配：主进程和 :sub 子进程都要覆盖 */
+        bool hit = name && strncmp(name, g_cfg.pkg.c_str(), g_cfg.pkg.size()) == 0;
         if (name) env->ReleaseStringUTFChars(args->nice_name, name);
 
         if (!hit) {
