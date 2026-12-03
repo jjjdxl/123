@@ -24,16 +24,15 @@ jobs:
           echo "NDK=$PWD/android-ndk-r27c" >> $GITHUB_ENV
 
       - name: 编译
+        working-directory: zygisk
         run: |
           set -e
-          cd zygisk
           $NDK/ndk-build \
             NDK_PROJECT_PATH=. \
             APP_BUILD_SCRIPT=./Android.mk \
             NDK_APPLICATION_MK=./Application.mk \
             APP_ABI=arm64-v8a \
             APP_PLATFORM=android-26 \
-            NDK_OUT=./obj NDK_LIBS_OUT=./libs \
             -j$(nproc)
           find . -name '*.so' -exec ls -l {} \;
 
@@ -44,8 +43,9 @@ jobs:
           SO=$(find . -name 'libgpu_spoof_zygisk.so' | head -1)
           echo "so=$SO"
           cp "$SO" out/gpu_spoof_zygisk/zygisk/arm64-v8a.so
-          cp module.prop out/gpu_spoof_zygisk/module.prop
-          cp spoof.conf out/gpu_spoof_zygisk/spoof.conf
+          cp zygisk/module.prop out/gpu_spoof_zygisk/module.prop
+          cp zygisk/spoof.conf out/gpu_spoof_zygisk/spoof.conf
+          ls -lR out
           cd out && zip -r ../gpu_spoof_zygisk.zip gpu_spoof_zygisk
 
       - uses: actions/upload-artifact@v4
@@ -53,4 +53,3 @@ jobs:
           name: gpu_spoof_zygisk
           path: gpu_spoof_zygisk.zip
           if-no-files-found: error
-
