@@ -88,6 +88,25 @@ static void patch_uts(void)
 	pr_info("kinfo_spoof: uts release=[%s]\n", u->name.release);
 }
 
+
+/* my_uname：内核另存的一份 uname 字符串，uname() 读它
+ * 布局（实测）：release[65] @0, version[65] @65  —— 不是 struct new_utsname
+ */
+static void patch_my_uname(void)
+{
+	char *mu = (char *)kln("my_uname");
+
+	if (!mu) {
+		pr_info("kinfo_spoof: my_uname not found\n");
+		return;
+	}
+	memset(mu, 0, 65);
+	strscpy(mu, k_release, 65);
+	memset(mu + 65, 0, 65);
+	strscpy(mu + 65, k_version, 65);
+	pr_info("kinfo_spoof: my_uname release=[%s] version=[%s]\n", mu, mu + 65);
+}
+
 static int __init ki_init(void)
 {
 	int i, ok = 0;
@@ -116,6 +135,7 @@ static int __init ki_init(void)
 	pr_info("kinfo_spoof: patched %d soc attrs\n", ok);
 
 	patch_uts();
+	patch_my_uname();
 
 	module_hide();
 	return 0;
