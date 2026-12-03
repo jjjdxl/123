@@ -42,7 +42,7 @@ struct Config {
     std::string vendor = "Huawei";
     std::string renderer = "Maleoon 910";
     std::string version = "OpenGL ES 3.2";
-    bool debug = false;
+    bool debug = true;
     bool enabled = true;
 };
 
@@ -137,7 +137,9 @@ public:
         LOGI("onLoad called (api v4), api=%p env=%p", api, env);
         this->api = api;
         env->GetJavaVM(&g_vm);
-        LOGI("onLoad done");
+        int fd = api->getModuleDir();
+        if (fd >= 0) load_config(fd);
+        LOGI("onLoad done (pkg=%s debug=%d)", g_cfg.pkg.c_str(), (int)g_cfg.debug);
     }
 
     void preAppSpecialize(AppSpecializeArgs *args) override
