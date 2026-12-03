@@ -141,29 +141,31 @@ public:
         LOGI("onLoad called (api v4), api=%p env=%p", api, env);
         this->api = api;
         env->GetJavaVM(&g_vm);
-        int fd = api->getModuleDir();
-        if (fd >= 0) load_config(fd);
-        LOGI("onLoad done (pkg=%s debug=%d)", g_cfg.pkg.c_str(), (int)g_cfg.debug);
+        LOGI("onLoad done");
     }
 
     void preAppSpecialize(AppSpecializeArgs *args) override
     {
+        if (!cfg_loaded) {
+            int fd = api->getModuleDir();
+            if (fd >= 0) load_config(fd);
+            cfg_loaded = true;
+        }
         if (!args->nice_name) return;
         const char *name = nullptr;
         JNIEnv *env = nullptr;
         if (g_vm && g_vm->GetEnv((void **)&env, JNI_VERSION_1_6) == JNI_OK && env)
             name = env->GetStringUTFChars(args->nice_name, nullptr);
 
-        LOGI("preAppSpecialize: nice_name=[%s] target=[%s]", name ? name : "(null)", g_cfg.pkg.c_str());
         /* 前缀匹配：主进程和 :sub 子进程都要覆盖 */
         bool hit = name && strncmp(name, g_cfg.pkg.c_str(), g_cfg.pkg.size()) == 0;
+        if (hit) LOGI("hit target: %s", name);
         if (name) env->ReleaseStringUTFChars(args->nice_name, name);
 
         if (!hit) {
             api->setOption(zygisk::DLCLOSE_MODULE_LIBRARY);
             return;
         }
-        LOGI("hit target process, will hook after specialize");
         target = true;
     }
 
@@ -227,6 +229,7 @@ public:
 private:
     Api *api = nullptr;
     bool target = false;
+    bool cfg_loaded = false;
 };
 
 REGISTER_ZYGISK_MODULE(GpuSpoofModule)
