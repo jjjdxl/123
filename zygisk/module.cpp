@@ -134,8 +134,10 @@ class GpuSpoofModule : public zygisk::ModuleBase {
 public:
     void onLoad(Api *api, JNIEnv *env) override
     {
+        LOGI("onLoad called (api v4), api=%p env=%p", api, env);
         this->api = api;
         env->GetJavaVM(&g_vm);
+        LOGI("onLoad done");
     }
 
     void preAppSpecialize(AppSpecializeArgs *args) override
@@ -146,6 +148,7 @@ public:
         if (g_vm && g_vm->GetEnv((void **)&env, JNI_VERSION_1_6) == JNI_OK && env)
             name = env->GetStringUTFChars(args->nice_name, nullptr);
 
+        LOGI("preAppSpecialize: nice_name=[%s] target=[%s]", name ? name : "(null)", g_cfg.pkg.c_str());
         bool hit = name && (g_cfg.pkg == name);
         if (name) env->ReleaseStringUTFChars(args->nice_name, name);
 
