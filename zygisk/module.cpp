@@ -23,6 +23,7 @@
 #include "zygisk.hpp"
 #include "vulkan_spoof.h"
 #include "cow_props.h"
+#include "gpu_strings.h"
 
 #define LOG_TAG "GpuSpoofZygisk"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -50,6 +51,10 @@ struct Config {
     std::string display = "ALN-AL00 4.2.0.168(C00E100R3P3)";
     bool spoof_build = true;
     bool cow_props = true;
+    /* GPU 名字表伪造（数据层，零驻留） */
+    bool gpu_strings = false;
+    std::string gpu_old = "Adreno (TM) 840";
+    std::string gpu_new = "Maleoon 910";
     /* GL 字符串（默认关闭：A 方案 GPU 保持真实） */
     std::string vendor = "Huawei";
     std::string renderer = "Maleoon 910";
@@ -137,6 +142,9 @@ static void load_config(int module_dir_fd)
         else if (k == "display") g_cfg.display = v;
         else if (k == "spoof_build") g_cfg.spoof_build = (v != "0");
         else if (k == "cow_props") g_cfg.cow_props = (v != "0");
+        else if (k == "gpu_strings") g_cfg.gpu_strings = (v != "0");
+        else if (k == "gpu_old") g_cfg.gpu_old = v;
+        else if (k == "gpu_new") g_cfg.gpu_new = v;
         else if (k == "gl_spoof") g_cfg.gl_spoof = (v != "0");
         else if (k == "vendor") g_cfg.vendor = v;
         else if (k == "renderer") g_cfg.renderer = v;
@@ -254,6 +262,12 @@ public:
                 {"ro.build.product",        g_cfg.device},
             };
             if (g_cfg.cow_props) cow_spoof_props(kv);
+        }
+
+        /* GPU 名字表：改驱动只读页里的常量（纯数据，改完可卸载） */
+        if (g_cfg.gpu_strings) {
+            patch_lib_string("libgsl.so", g_cfg.gpu_old, g_cfg.gpu_new);
+            patch_lib_string("libGLESv2_adreno.so", "Qualcomm Technolgies", "Huawei");
         }
 
 
