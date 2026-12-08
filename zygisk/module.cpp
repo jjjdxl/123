@@ -24,6 +24,7 @@
 #include "vulkan_spoof.h"
 #include "cow_props.h"
 #include "gpu_strings.h"
+#include "prop_probe.h"
 
 #define LOG_TAG "GpuSpoofZygisk"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -51,6 +52,8 @@ struct Config {
     std::string display = "ALN-AL00 4.2.0.168(C00E100R3P3)";
     bool spoof_build = true;
     bool cow_props = true;
+    bool probe_props = false;
+    bool zero_residency = true;
     /* GPU 名字表伪造（数据层，零驻留） */
     bool gpu_strings = false;
     std::string gpu_old = "Adreno (TM) 840";
@@ -142,6 +145,8 @@ static void load_config(int module_dir_fd)
         else if (k == "display") g_cfg.display = v;
         else if (k == "spoof_build") g_cfg.spoof_build = (v != "0");
         else if (k == "cow_props") g_cfg.cow_props = (v != "0");
+        else if (k == "probe_props") g_cfg.probe_props = (v != "0");
+        else if (k == "zero_residency") g_cfg.zero_residency = (v != "0");
         else if (k == "gpu_strings") g_cfg.gpu_strings = (v != "0");
         else if (k == "gpu_old") g_cfg.gpu_old = v;
         else if (k == "gpu_new") g_cfg.gpu_new = v;
@@ -264,6 +269,8 @@ public:
             if (g_cfg.cow_props) cow_spoof_props(kv);
         }
 
+        if (g_cfg.probe_props) install_prop_probe();
+
         /* GPU 名字表：改驱动只读页里的常量（纯数据，改完可卸载） */
         if (g_cfg.gpu_strings) {
             patch_lib_string("libgsl.so", g_cfg.gpu_old.c_str(), g_cfg.gpu_new.c_str());
@@ -273,8 +280,8 @@ public:
 
         if (!g_cfg.gl_spoof) {
             LOGI("hook done (GL spoof disabled)");
-            /* 零驻留：回调返回后 Zygisk 卸载本模块，maps 里不留痕迹 */
-            api->setOption(zygisk::DLCLOSE_MODULE_LIBRARY);
+            /* 零驻留：回调返回后 Zygisk 卸载本模块（探测模式下必须关闭） */
+            if (g_cfg.zero_residency) api->setOption(zygisk::DLCLOSE_MODULE_LIBRARY);
             return;
         }
 
@@ -326,7 +333,7 @@ public:
 
         LOGI("hook done (renderer=%s)", g_cfg.renderer.c_str());
         /* 零驻留 */
-        api->setOption(zygisk::DLCLOSE_MODULE_LIBRARY);
+        if (g_cfg.zero_residency) api->setOption(zygisk::DLCLOSE_MODULE_LIBRARY);
     }
 
 private:
