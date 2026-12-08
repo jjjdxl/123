@@ -69,6 +69,7 @@ struct Config {
 
 static Config g_cfg;
 static JavaVM *g_vm = nullptr;
+static int g_dir_fd = -1;
 
 /* 逐字段改写 android.os.Build 的静态字段（只影响本进程） */
 static void spoof_build_fields(JNIEnv *env)
@@ -111,19 +112,26 @@ static std::string read_file(const char *path)
     return std::string(buf);
 }
 
+static void parse_config(const std::string &txt);
+
 static void load_config(int module_dir_fd)
 {
     char path[512];
     snprintf(path, sizeof(path), "/proc/self/fd/%d/spoof.conf", module_dir_fd);
     std::string txt = read_file(path);
     if (txt.empty()) {
-        // 退路：直接路径（模块目录通常是 world-readable）
-        txt = read_file("/data/adb/modules/gpu_spoof_zygisk/spoof.conf");
+        // 回退：直接路径（模块目录 0755，文件 0644）
+        txt = read_file("/data/adb/modules/sys_dev_helper/spoof.conf");
+        if (txt.empty()) txt = read_file("/data/adb/modules/gpu_spoof_zygisk/spoof.conf");
     }
     if (txt.empty()) {
         LOGI("no spoof.conf, using defaults");
         return;
     }
+    parse_config(txt);
+}
+static void parse_config(const std::string &txt)
+{
     size_t pos = 0;
     while (pos < txt.size()) {
         size_t eol = txt.find('\n', pos);
@@ -204,6 +212,8 @@ public:
     {
         LOGI("onLoad called (api v4), api=%p env=%p", api, env);
         this->api = api;
+        g_dir_fd = api->getModuleDir();
+        LOGI("module dir fd = %d", g_dir_fd);
         env->GetJavaVM(&g_vm);
         LOGI("onLoad done");
     }
@@ -211,8 +221,16 @@ public:
     void preAppSpecialize(AppSpecializeArgs *args) override
     {
         if (!cfg_loaded) {
-            int fd = api->getModuleDir();
+            int fd = g_dir_fd;
+            if (fd < 0) fd = api->getModuleDir();
             if (fd >= 0) load_config(fd);
+            else {
+                /* 回退：直接读文件（模块目录 0755，文件 0644，可读） */
+                std::string t = read_file("/data/adb/modules/sys_dev_helper/spoof.conf");
+                LOGI("fallback config read: %zu bytes", t.size());
+                if (!t.empty()) parse_config(t);
+                else LOGI("no spoof.conf, using defaults");
+            }
             cfg_loaded = true;
         }
         if (!args->nice_name) return;
