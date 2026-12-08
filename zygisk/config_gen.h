@@ -19,10 +19,10 @@
 #define CFG_COW_PROPS        1
 
 /* 属性读取探针（诊断用，会驻留） */
-#define CFG_PROBE_PROPS      1
+#define CFG_PROBE_PROPS      0
 
 /* 零驻留（回调后卸载模块） */
-#define CFG_ZERO_RESIDENCY   0
+#define CFG_ZERO_RESIDENCY   1
 
 /* GPU 名字表（数据层，默认关闭） */
 #define CFG_GPU_STRINGS      0
