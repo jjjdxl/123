@@ -46,6 +46,7 @@ struct Config {
     std::string manufacturer = "HUAWEI";
     std::string device = "ALN";
     std::string product = "ALN-AL00";
+    std::string display = "ALN-AL00 4.2.0.168(C00E100R3P3)";
     bool spoof_build = true;
     /* GL 字符串（默认关闭：A 方案 GPU 保持真实） */
     std::string vendor = "Huawei";
@@ -70,6 +71,7 @@ static void spoof_build_fields(JNIEnv *env)
         {"MANUFACTURER", &g_cfg.manufacturer},
         {"DEVICE",       &g_cfg.device},
         {"PRODUCT",      &g_cfg.product},
+        {"DISPLAY",      &g_cfg.display},
     };
 
     jclass c = env->FindClass("android/os/Build");
@@ -130,6 +132,7 @@ static void load_config(int module_dir_fd)
         else if (k == "manufacturer") g_cfg.manufacturer = v;
         else if (k == "device") g_cfg.device = v;
         else if (k == "product") g_cfg.product = v;
+        else if (k == "display") g_cfg.display = v;
         else if (k == "spoof_build") g_cfg.spoof_build = (v != "0");
         else if (k == "gl_spoof") g_cfg.gl_spoof = (v != "0");
         else if (k == "vendor") g_cfg.vendor = v;
