@@ -259,6 +259,8 @@ public:
 
         if (!g_cfg.gl_spoof) {
             LOGI("hook done (GL spoof disabled)");
+            /* 零驻留：回调返回后 Zygisk 卸载本模块，maps 里不留痕迹 */
+            api->setOption(zygisk::DLCLOSE_MODULE_LIBRARY);
             return;
         }
 
@@ -309,6 +311,8 @@ public:
         vulkan_spoof_init();
 
         LOGI("hook done (renderer=%s)", g_cfg.renderer.c_str());
+        /* 零驻留 */
+        api->setOption(zygisk::DLCLOSE_MODULE_LIBRARY);
     }
 
 private:
