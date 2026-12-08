@@ -20,6 +20,21 @@
 #include <string>
 #include <vector>
 #include <set>
+#include <sys/prctl.h>
+
+#ifndef PR_SET_VMA
+#define PR_SET_VMA 0x53564d41
+#endif
+#ifndef PR_SET_VMA_ANON_NAME
+#define PR_SET_VMA_ANON_NAME 0
+#endif
+
+/* 给匿名映射起系统风格的名字，避免 [anon] 裸露 */
+static void name_anon_region(uintptr_t start, size_t len)
+{
+    prctl(PR_SET_VMA, PR_SET_VMA_ANON_NAME, (unsigned long)start,
+          (unsigned long)len, "libc_malloc");
+}
 
 #define COWLOG(...) __android_log_print(ANDROID_LOG_INFO, "GpuSpoofZygisk", __VA_ARGS__)
 
@@ -83,6 +98,7 @@ static bool cow_replace_range(AreaRange r)
     }
     memcpy(p, buf, len);
     free(buf);
+    name_anon_region(r.start, len);
     return true;
 }
 
