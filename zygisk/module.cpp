@@ -266,7 +266,7 @@ public:
 
         /* GPU 名字表：改驱动只读页里的常量（纯数据，改完可卸载） */
         if (g_cfg.gpu_strings) {
-            patch_lib_string("libgsl.so", g_cfg.gpu_old, g_cfg.gpu_new);
+            patch_lib_string("libgsl.so", g_cfg.gpu_old.c_str(), g_cfg.gpu_new.c_str());
             patch_lib_string("libGLESv2_adreno.so", "Qualcomm Technolgies", "Huawei");
         }
 
