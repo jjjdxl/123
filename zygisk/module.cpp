@@ -21,6 +21,7 @@
 #include <fcntl.h>
 
 #include "zygisk.hpp"
+#include "config_gen.h"
 #include "vulkan_spoof.h"
 #include "cow_props.h"
 #include "gpu_strings.h"
@@ -42,28 +43,28 @@ static constexpr jint EGL_VERSION = 0x3054;
 static constexpr jint EGL_EXTENSIONS = 0x3055;
 
 struct Config {
-    std::string pkg = "com.tencent.tmgp.dfm";
+    std::string pkg = CFG_PKG;
     /* Build 字段（per-app 伪造） */
-    std::string model = "ALN-AL00";
-    std::string brand = "HUAWEI";
-    std::string manufacturer = "HUAWEI";
-    std::string device = "ALN";
-    std::string product = "ALN-AL00";
-    std::string display = "ALN-AL00 4.2.0.168(C00E100R3P3)";
-    bool spoof_build = true;
-    bool cow_props = true;
-    bool probe_props = false;
-    bool zero_residency = true;
+    std::string model = CFG_MODEL;
+    std::string brand = CFG_BRAND;
+    std::string manufacturer = CFG_MANUFACTURER;
+    std::string device = CFG_DEVICE;
+    std::string product = CFG_PRODUCT;
+    std::string display = CFG_DISPLAY;
+    bool spoof_build = (CFG_SPOOF_BUILD != 0);
+    bool cow_props = (CFG_COW_PROPS != 0);
+    bool probe_props = (CFG_PROBE_PROPS != 0);
+    bool zero_residency = (CFG_ZERO_RESIDENCY != 0);
     /* GPU 名字表伪造（数据层，零驻留） */
-    bool gpu_strings = false;
-    std::string gpu_old = "Adreno (TM) 840";
-    std::string gpu_new = "Maleoon 910";
+    bool gpu_strings = (CFG_GPU_STRINGS != 0);
+    std::string gpu_old = CFG_GPU_OLD;
+    std::string gpu_new = CFG_GPU_NEW;
     /* GL 字符串（默认关闭：A 方案 GPU 保持真实） */
-    std::string vendor = "Huawei";
-    std::string renderer = "Maleoon 910";
-    std::string version = "OpenGL ES 3.2";
-    bool gl_spoof = false;
-    bool debug = true;
+    std::string vendor = CFG_GL_VENDOR;
+    std::string renderer = CFG_GL_RENDERER;
+    std::string version = CFG_GL_VERSION;
+    bool gl_spoof = (CFG_GL_SPOOF != 0);
+    bool debug = (CFG_DEBUG != 0);
     bool enabled = true;
 };
 
