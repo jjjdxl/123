@@ -22,6 +22,7 @@
 
 #include "zygisk.hpp"
 #include "vulkan_spoof.h"
+#include "cow_props.h"
 
 #define LOG_TAG "GpuSpoofZygisk"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -48,6 +49,7 @@ struct Config {
     std::string product = "ALN-AL00";
     std::string display = "ALN-AL00 4.2.0.168(C00E100R3P3)";
     bool spoof_build = true;
+    bool cow_props = true;
     /* GL 字符串（默认关闭：A 方案 GPU 保持真实） */
     std::string vendor = "Huawei";
     std::string renderer = "Maleoon 910";
@@ -134,6 +136,7 @@ static void load_config(int module_dir_fd)
         else if (k == "product") g_cfg.product = v;
         else if (k == "display") g_cfg.display = v;
         else if (k == "spoof_build") g_cfg.spoof_build = (v != "0");
+        else if (k == "cow_props") g_cfg.cow_props = (v != "0");
         else if (k == "gl_spoof") g_cfg.gl_spoof = (v != "0");
         else if (k == "vendor") g_cfg.vendor = v;
         else if (k == "renderer") g_cfg.renderer = v;
@@ -228,6 +231,31 @@ public:
         }
 
         spoof_build_fields(env);
+
+        /* 进程内属性 COW：让 __system_property_get 也返回伪装值 */
+        {
+            std::vector<std::pair<std::string, std::string>> kv = {
+                {"ro.product.model",        g_cfg.model},
+                {"ro.product.brand",        g_cfg.brand},
+                {"ro.product.manufacturer", g_cfg.manufacturer},
+                {"ro.product.device",       g_cfg.device},
+                {"ro.product.name",         g_cfg.product},
+                {"ro.product.vendor.model",        g_cfg.model},
+                {"ro.product.vendor.brand",        g_cfg.brand},
+                {"ro.product.vendor.manufacturer", g_cfg.manufacturer},
+                {"ro.product.vendor.device",       g_cfg.device},
+                {"ro.product.vendor.name",         g_cfg.product},
+                {"ro.product.odm.model",        g_cfg.model},
+                {"ro.product.odm.brand",        g_cfg.brand},
+                {"ro.product.odm.manufacturer", g_cfg.manufacturer},
+                {"ro.product.odm.device",       g_cfg.device},
+                {"ro.product.odm.name",         g_cfg.product},
+                {"ro.build.display.id",     g_cfg.display},
+                {"ro.build.product",        g_cfg.device},
+            };
+            if (g_cfg.cow_props) cow_spoof_props(kv);
+        }
+
 
         if (!g_cfg.gl_spoof) {
             LOGI("hook done (GL spoof disabled)");
