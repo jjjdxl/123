@@ -38,6 +38,27 @@ static constexpr jint EGL_VENDOR = 0x3053;
 static constexpr jint EGL_VERSION = 0x3054;
 static constexpr jint EGL_EXTENSIONS = 0x3055;
 
+struct Config {
+    std::string pkg = "com.tencent.tmgp.dfm";
+    /* Build 字段（per-app 伪造） */
+    std::string model = "ALN-AL00";
+    std::string brand = "HUAWEI";
+    std::string manufacturer = "HUAWEI";
+    std::string device = "ALN";
+    std::string product = "ALN-AL00";
+    bool spoof_build = true;
+    /* GL 字符串（默认关闭：A 方案 GPU 保持真实） */
+    std::string vendor = "Huawei";
+    std::string renderer = "Maleoon 910";
+    std::string version = "OpenGL ES 3.2";
+    bool gl_spoof = false;
+    bool debug = true;
+    bool enabled = true;
+};
+
+static Config g_cfg;
+static JavaVM *g_vm = nullptr;
+
 /* 逐字段改写 android.os.Build 的静态字段（只影响本进程） */
 static void spoof_build_fields(JNIEnv *env)
 {
@@ -65,26 +86,6 @@ static void spoof_build_fields(JNIEnv *env)
     if (g_cfg.debug) LOGI("Build spoofed: %d fields (MODEL=%s)", ok, g_cfg.model.c_str());
 }
 
-struct Config {
-    std::string pkg = "com.tencent.tmgp.dfm";
-    /* Build 字段（per-app 伪造） */
-    std::string model = "ALN-AL00";
-    std::string brand = "HUAWEI";
-    std::string manufacturer = "HUAWEI";
-    std::string device = "ALN";
-    std::string product = "ALN-AL00";
-    bool spoof_build = true;
-    /* GL 字符串（默认关闭：A 方案 GPU 保持真实） */
-    std::string vendor = "Huawei";
-    std::string renderer = "Maleoon 910";
-    std::string version = "OpenGL ES 3.2";
-    bool gl_spoof = false;
-    bool debug = true;
-    bool enabled = true;
-};
-
-static Config g_cfg;
-static JavaVM *g_vm = nullptr;
 
 static std::string read_file(const char *path)
 {
