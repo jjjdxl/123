@@ -51,6 +51,10 @@ static bool find_mapping_of(uintptr_t addr, AreaRange *out)
         unsigned long s = 0, e = 0;
         if (sscanf(line, "%lx-%lx", &s, &e) != 2) continue;
         if (addr >= s && addr < e) {
+            if (!strstr(line, "/dev/__properties__/")) {
+                /* 不是属性区，拒绝改动（防止误改代码页） */
+                break;
+            }
             out->start = s;
             out->end = e;
             found = true;
