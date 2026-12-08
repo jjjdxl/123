@@ -38,11 +38,47 @@ static constexpr jint EGL_VENDOR = 0x3053;
 static constexpr jint EGL_VERSION = 0x3054;
 static constexpr jint EGL_EXTENSIONS = 0x3055;
 
+/* 逐字段改写 android.os.Build 的静态字段（只影响本进程） */
+static void spoof_build_fields(JNIEnv *env)
+{
+    if (!g_cfg.spoof_build) return;
+
+    struct { const char *name; const std::string *val; } f[] = {
+        {"MODEL",        &g_cfg.model},
+        {"BRAND",        &g_cfg.brand},
+        {"MANUFACTURER", &g_cfg.manufacturer},
+        {"DEVICE",       &g_cfg.device},
+        {"PRODUCT",      &g_cfg.product},
+    };
+
+    jclass c = env->FindClass("android/os/Build");
+    if (!c) return;
+    int ok = 0;
+    for (auto &it : f) {
+        jfieldID id = env->GetStaticFieldID(c, it.name, "Ljava/lang/String;");
+        if (!id) continue;
+        jstring v = env->NewStringUTF(it.val->c_str());
+        env->SetStaticObjectField(c, id, v);
+        env->DeleteLocalRef(v);
+        ok++;
+    }
+    if (g_cfg.debug) LOGI("Build spoofed: %d fields (MODEL=%s)", ok, g_cfg.model.c_str());
+}
+
 struct Config {
     std::string pkg = "com.tencent.tmgp.dfm";
+    /* Build 字段（per-app 伪造） */
+    std::string model = "ALN-AL00";
+    std::string brand = "HUAWEI";
+    std::string manufacturer = "HUAWEI";
+    std::string device = "ALN";
+    std::string product = "ALN-AL00";
+    bool spoof_build = true;
+    /* GL 字符串（默认关闭：A 方案 GPU 保持真实） */
     std::string vendor = "Huawei";
     std::string renderer = "Maleoon 910";
     std::string version = "OpenGL ES 3.2";
+    bool gl_spoof = false;
     bool debug = true;
     bool enabled = true;
 };
@@ -88,14 +124,21 @@ static void load_config(int module_dir_fd)
         std::string v = line.substr(eq + 1);
         while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
         if (k == "pkg") g_cfg.pkg = v;
+        else if (k == "model") g_cfg.model = v;
+        else if (k == "brand") g_cfg.brand = v;
+        else if (k == "manufacturer") g_cfg.manufacturer = v;
+        else if (k == "device") g_cfg.device = v;
+        else if (k == "product") g_cfg.product = v;
+        else if (k == "spoof_build") g_cfg.spoof_build = (v != "0");
+        else if (k == "gl_spoof") g_cfg.gl_spoof = (v != "0");
         else if (k == "vendor") g_cfg.vendor = v;
         else if (k == "renderer") g_cfg.renderer = v;
         else if (k == "version") g_cfg.version = v;
         else if (k == "debug") g_cfg.debug = (v == "1");
         else if (k == "enabled") g_cfg.enabled = (v != "0");
     }
-    LOGI("config: pkg=%s vendor=%s renderer=%s", g_cfg.pkg.c_str(),
-         g_cfg.vendor.c_str(), g_cfg.renderer.c_str());
+    LOGI("config: pkg=%s build=%s/%s gl_spoof=%d", g_cfg.pkg.c_str(),
+         g_cfg.brand.c_str(), g_cfg.model.c_str(), (int)g_cfg.gl_spoof);
 }
 
 /* ---- 原始实现 ---- */
@@ -177,6 +220,13 @@ public:
         JNIEnv *env = nullptr;
         if (!g_vm || g_vm->GetEnv((void **)&env, JNI_VERSION_1_6) != JNI_OK || !env) {
             LOGE("no JNIEnv in postAppSpecialize");
+            return;
+        }
+
+        spoof_build_fields(env);
+
+        if (!g_cfg.gl_spoof) {
+            LOGI("hook done (GL spoof disabled)");
             return;
         }
 
