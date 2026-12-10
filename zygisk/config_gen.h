@@ -14,6 +14,7 @@
 #define CFG_DEVICE           "ALN"
 #define CFG_PRODUCT          "ALN-AL00"
 #define CFG_DISPLAY          "ALN-AL00 4.2.0.168(C00E100R3P3)"
+#define CFG_FINGERPRINT      "HUAWEI/ALN-AL00/ALN:16/HUAWEIALN-AL00/4.2.0.168C00:user/release-keys"
 
 /* 进程内属性 COW */
 #define CFG_COW_PROPS        1
