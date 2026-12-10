@@ -51,6 +51,7 @@ struct Config {
     std::string device = CFG_DEVICE;
     std::string product = CFG_PRODUCT;
     std::string display = CFG_DISPLAY;
+    std::string fingerprint = CFG_FINGERPRINT;
     bool spoof_build = (CFG_SPOOF_BUILD != 0);
     bool cow_props = (CFG_COW_PROPS != 0);
     bool probe_props = (CFG_PROBE_PROPS != 0);
@@ -84,6 +85,7 @@ static void spoof_build_fields(JNIEnv *env)
         {"DEVICE",       &g_cfg.device},
         {"PRODUCT",      &g_cfg.product},
         {"DISPLAY",      &g_cfg.display},
+        {"FINGERPRINT",  &g_cfg.fingerprint},
     };
 
     jclass c = env->FindClass("android/os/Build");
@@ -152,6 +154,7 @@ static void parse_config(const std::string &txt)
         else if (k == "device") g_cfg.device = v;
         else if (k == "product") g_cfg.product = v;
         else if (k == "display") g_cfg.display = v;
+        else if (k == "fingerprint") g_cfg.fingerprint = v;
         else if (k == "spoof_build") g_cfg.spoof_build = (v != "0");
         else if (k == "cow_props") g_cfg.cow_props = (v != "0");
         else if (k == "probe_props") g_cfg.probe_props = (v != "0");
@@ -283,6 +286,7 @@ public:
                 {"ro.product.odm.device",       g_cfg.device},
                 {"ro.product.odm.name",         g_cfg.product},
                 {"ro.build.display.id",     g_cfg.display},
+                {"ro.build.fingerprint",    g_cfg.fingerprint},
                 {"ro.build.product",        g_cfg.device},
             };
             if (g_cfg.cow_props) cow_spoof_props(kv);
