@@ -286,7 +286,7 @@ public:
                 {"ro.product.odm.device",       g_cfg.device},
                 {"ro.product.odm.name",         g_cfg.product},
                 {"ro.build.display.id",     g_cfg.display},
-                {"ro.build.fingerprint",    g_cfg.fingerprint},
+                /* TEST: fingerprint COW 暂时关闭 */
                 {"ro.build.product",        g_cfg.device},
             };
             if (g_cfg.cow_props) cow_spoof_props(kv);
