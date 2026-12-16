@@ -90,8 +90,7 @@ static void spoof_build_fields(JNIEnv *env)
         {"PRODUCT",      &g_cfg.product},
         {"DISPLAY",      &g_cfg.display},
         {"FINGERPRINT",  &g_cfg.fingerprint},
-        {"ID",           &g_cfg.build_id},
-        {"INCREMENTAL",  &g_cfg.incremental},
+
     };
 
     jclass c = env->FindClass("android/os/Build");
