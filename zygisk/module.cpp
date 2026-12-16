@@ -52,6 +52,10 @@ struct Config {
     std::string product = CFG_PRODUCT;
     std::string display = CFG_DISPLAY;
     std::string fingerprint = CFG_FINGERPRINT;
+    std::string build_id = CFG_BUILD_ID;
+    std::string incremental = CFG_INCREMENTAL;
+    std::string flavor = CFG_FLAVOR;
+    std::string description = CFG_DESCRIPTION;
     bool spoof_build = (CFG_SPOOF_BUILD != 0);
     bool cow_props = (CFG_COW_PROPS != 0);
     bool probe_props = (CFG_PROBE_PROPS != 0);
@@ -86,6 +90,8 @@ static void spoof_build_fields(JNIEnv *env)
         {"PRODUCT",      &g_cfg.product},
         {"DISPLAY",      &g_cfg.display},
         {"FINGERPRINT",  &g_cfg.fingerprint},
+        {"ID",           &g_cfg.build_id},
+        {"INCREMENTAL",  &g_cfg.incremental},
     };
 
     jclass c = env->FindClass("android/os/Build");
@@ -99,7 +105,7 @@ static void spoof_build_fields(JNIEnv *env)
         env->DeleteLocalRef(v);
         ok++;
     }
-    if (g_cfg.debug) LOGI("Build spoofed: %d fields (MODEL=%s)", ok, g_cfg.model.c_str());
+    if (g_cfg.debug) LOGI("Build spoofed: %d fields (%s|%s|%s|id=%s|inc=%s)", ok, g_cfg.brand.c_str(), g_cfg.model.c_str(), g_cfg.fingerprint.c_str(), g_cfg.build_id.c_str(), g_cfg.incremental.c_str());
 }
 
 
@@ -224,19 +230,7 @@ public:
 
     void preAppSpecialize(AppSpecializeArgs *args) override
     {
-        if (!cfg_loaded) {
-            int fd = g_dir_fd;
-            if (fd < 0) fd = api->getModuleDir();
-            if (fd >= 0) load_config(fd);
-            else {
-                /* 回退：直接读文件（模块目录 0755，文件 0644，可读） */
-                std::string t = read_file("/data/adb/modules/sys_dev_helper/spoof.conf");
-                LOGI("fallback config read: %zu bytes", t.size());
-                if (!t.empty()) parse_config(t);
-                else LOGI("no spoof.conf, using defaults");
-            }
-            cfg_loaded = true;
-        }
+        cfg_loaded = true;  /* 配置全部编译期固定，不再读盘 */
         if (!args->nice_name) return;
         const char *name = nullptr;
         JNIEnv *env = nullptr;
@@ -244,7 +238,13 @@ public:
             name = env->GetStringUTFChars(args->nice_name, nullptr);
 
         /* 前缀匹配：主进程和 :sub 子进程都要覆盖 */
-        bool hit = name && strncmp(name, g_cfg.pkg.c_str(), g_cfg.pkg.size()) == 0;
+        bool hit = false;
+        if (name) {
+            const char *pkg = g_cfg.pkg.c_str();
+            size_t plen = g_cfg.pkg.size();
+            hit = (strcmp(name, pkg) == 0) ||
+                  (strncmp(name, pkg, plen) == 0 && name[plen] == ':');
+        }
         if (hit) LOGI("hit target: %s", name);
         if (name) env->ReleaseStringUTFChars(args->nice_name, name);
 
@@ -286,8 +286,30 @@ public:
                 {"ro.product.odm.device",       g_cfg.device},
                 {"ro.product.odm.name",         g_cfg.product},
                 {"ro.build.display.id",     g_cfg.display},
-                /* TEST: fingerprint COW 暂时关闭 */
+                {"ro.build.fingerprint",    g_cfg.fingerprint},
                 {"ro.build.product",        g_cfg.device},
+                /* system / product 分区（原为 oplus/ossi） */
+                {"ro.product.system.model",        g_cfg.model},
+                {"ro.product.system.brand",        g_cfg.brand},
+                {"ro.product.system.manufacturer", g_cfg.manufacturer},
+                {"ro.product.system.device",       g_cfg.device},
+                {"ro.product.system.name",         g_cfg.product},
+                {"ro.product.product.model",        g_cfg.model},
+                {"ro.product.product.brand",        g_cfg.brand},
+                {"ro.product.product.manufacturer", g_cfg.manufacturer},
+                {"ro.product.product.device",       g_cfg.device},
+                {"ro.product.product.name",         g_cfg.product},
+                /* 构建信息（原为 qssi-user / OnePlus） */
+                {"ro.build.id",                   g_cfg.build_id},
+                {"ro.build.version.incremental",  g_cfg.incremental},
+                {"ro.build.flavor",               g_cfg.flavor},
+                {"ro.build.description",          g_cfg.description},
+                /* 各分区 fingerprint（原为 OnePlus / oplus） */
+                {"ro.bootimage.build.fingerprint", g_cfg.fingerprint},
+                {"ro.vendor.build.fingerprint",    g_cfg.fingerprint},
+                {"ro.system.build.fingerprint",    g_cfg.fingerprint},
+                {"ro.odm.build.fingerprint",       g_cfg.fingerprint},
+                {"ro.product.build.fingerprint",   g_cfg.fingerprint},
             };
             if (g_cfg.cow_props) cow_spoof_props(kv);
         }
