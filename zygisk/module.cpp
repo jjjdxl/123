@@ -288,28 +288,6 @@ public:
                 {"ro.build.display.id",     g_cfg.display},
                 {"ro.build.fingerprint",    g_cfg.fingerprint},
                 {"ro.build.product",        g_cfg.device},
-                /* system / product 分区（原为 oplus/ossi） */
-                {"ro.product.system.model",        g_cfg.model},
-                {"ro.product.system.brand",        g_cfg.brand},
-                {"ro.product.system.manufacturer", g_cfg.manufacturer},
-                {"ro.product.system.device",       g_cfg.device},
-                {"ro.product.system.name",         g_cfg.product},
-                {"ro.product.product.model",        g_cfg.model},
-                {"ro.product.product.brand",        g_cfg.brand},
-                {"ro.product.product.manufacturer", g_cfg.manufacturer},
-                {"ro.product.product.device",       g_cfg.device},
-                {"ro.product.product.name",         g_cfg.product},
-                /* 构建信息（原为 qssi-user / OnePlus） */
-                {"ro.build.id",                   g_cfg.build_id},
-                {"ro.build.version.incremental",  g_cfg.incremental},
-                {"ro.build.flavor",               g_cfg.flavor},
-                {"ro.build.description",          g_cfg.description},
-                /* 各分区 fingerprint（原为 OnePlus / oplus） */
-                {"ro.bootimage.build.fingerprint", g_cfg.fingerprint},
-                {"ro.vendor.build.fingerprint",    g_cfg.fingerprint},
-                {"ro.system.build.fingerprint",    g_cfg.fingerprint},
-                {"ro.odm.build.fingerprint",       g_cfg.fingerprint},
-                {"ro.product.build.fingerprint",   g_cfg.fingerprint},
             };
             if (g_cfg.cow_props) cow_spoof_props(kv);
         }
