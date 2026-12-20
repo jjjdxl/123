@@ -1,0 +1,77 @@
+name: build kmods mtk
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            aria2 unzip zip bc bison flex libssl-dev libelf-dev libdw-dev cpio \
+            rsync python3-pyelftools binutils-aarch64-linux-gnu
+
+      - name: kernel source (OnePlusOSS 5.10 mt6983 ace2v)
+        run: |
+          aria2c -s16 -x16 -k1M \
+            https://github.com/OnePlusOSS/android_kernel_5.10_oneplus_mt6983/archive/refs/heads/oneplus/mt6983_b_16.0.0_ace_2v.zip \
+            -o k.zip
+          unzip -q k.zip
+          mv android_kernel_5.10_oneplus_mt6983-oneplus-mt6983_b_16.0.0_ace_2v common
+          rm -f k.zip
+
+      - name: toolchain (AOSP clang r416183b / 12.0.5)
+        run: |
+          aria2c -s16 -x16 \
+            https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b/archive/refs/heads/lineage-20.0.zip \
+            -o clang.zip
+          unzip -q clang.zip
+          mv android_prebuilts_clang_kernel_linux-x86_clang-r416183b-lineage-20.0 clang12
+          rm -f clang.zip
+
+      - name: build
+        run: |
+          set -e
+          export PATH="$PWD/clang12/bin:$PATH"
+          export ARCH=arm64 SUBARCH=arm64 LLVM=1 LLVM_IAS=1
+          export CROSS_COMPILE=aarch64-linux-gnu-
+
+          cd common
+          mkdir -p out
+          cp "$GITHUB_WORKSPACE/device_defconfig_mtk" out/.config
+          ./scripts/config --file out/.config \
+              -d MODULE_SIG -d MODULE_SIG_ALL -d MODULE_SIG_FORCE \
+              -d LOCALVERSION_AUTO \
+              --set-str LOCALVERSION "-android12-9-o-g22d44d5ac523"
+          make -j$(nproc) O=out olddefconfig
+
+          # 假 symvers（MODVERSIONS=y 时 modpost 需要可查；CRC 之后会被清空）
+          for s in register_kprobe unregister_kprobe register_kretprobe unregister_kretprobe \
+                   _printk kobject_put param_ops_int param_ops_uint param_ops_bool param_ops_charp; do
+            printf '0x00000000\t%s\tvmlinux\tEXPORT_SYMBOL\t\n' "$s"
+          done > out/Module.symvers
+
+          make -j$(nproc) O=out modules_prepare
+          for m in cpu_freq_spoof cpu_reg_spoof cpuinfo_own kinfo_spoof; do
+            make -j$(nproc) O=out M="$GITHUB_WORKSPACE/$m" KBUILD_MODPOST_WARN=1 modules
+          done
+
+      - name: fixmod
+        run: python3 fixmod_mtk.py cpu_freq_spoof cpu_reg_spoof cpuinfo_own kinfo_spoof
+
+      - name: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: kmods_mtk
+          path: |
+            cpu_freq_spoof/*.ko
+            cpu_reg_spoof/*.ko
+            cpuinfo_own/*.ko
+            kinfo_spoof/*.ko
