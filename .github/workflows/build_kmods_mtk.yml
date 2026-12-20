@@ -83,6 +83,12 @@ jobs:
               name=$(basename "$target")
             fi
             echo "missing: $p -> target $target (modules dir: $name)"
+            # 清掉路径上悬空的符号链接（vendor 目录未公开时内核树里是断链）
+            dd=$(dirname "$p")
+            while [ "$dd" != "." ] && [ "$dd" != "/" ]; do
+              if [ -L "$dd" ] && [ ! -e "$dd" ]; then rm -f "$dd"; fi
+              dd=$(dirname "$dd")
+            done
             rm -rf "$target"
             mkdir -p "$target"
             if [ -f "../modules/vendor/oplus/kernel/$name/Kconfig" ]; then
