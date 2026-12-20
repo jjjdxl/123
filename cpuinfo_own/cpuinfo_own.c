@@ -146,9 +146,13 @@ struct seq_data {
 	struct file *file;
 };
 
+/* true: 目标符号是 cpuinfo_open(inode, file) —— file 在 regs[1]
+ * false: 目标符号是 seq_open(file, ops)          —— file 在 regs[0] */
+static bool use_cpuinfo_open = true;
+
 static int kret_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 {
-	struct file *f = (struct file *)regs->regs[0];
+	struct file *f = (struct file *)regs->regs[use_cpuinfo_open ? 1 : 0];
 	const char *name;
 
 	if (!f || !f->f_path.dentry)
@@ -172,7 +176,7 @@ static int kret_handler(struct kretprobe_instance *ri, struct pt_regs *regs)
 }
 
 static struct kretprobe krp = {
-	.kp.symbol_name = "seq_open",
+	.kp.symbol_name = "cpuinfo_open",
 	.entry_handler = kret_entry,
 	.handler = kret_handler,
 	.data_size = sizeof(struct seq_data),
@@ -203,14 +207,22 @@ static int __init cio_init(void)
 	if (ret)
 		return ret;
 
+	krp.kp.symbol_name = "cpuinfo_open";
+	use_cpuinfo_open = true;
 	ret = register_kretprobe(&krp);
+	if (ret) {
+		pr_warn("cpuinfo_own: cpuinfo_open hook failed (%d), try seq_open\n", ret);
+		krp.kp.symbol_name = "seq_open";
+		use_cpuinfo_open = false;
+		ret = register_kretprobe(&krp);
+	}
 	if (ret) {
 		kfree(cpuinfo_text);
 		cpuinfo_text = NULL;
 		pr_err("cpuinfo_own: register_kretprobe failed %d\n", ret);
 		return ret;
 	}
-	pr_info("cpuinfo_own: hooked seq_open, %d cores\n", cores);
+	pr_info("cpuinfo_own: hooked %s, %d cores\n", krp.kp.symbol_name, cores);
 	module_hide();
 	return 0;
 }
