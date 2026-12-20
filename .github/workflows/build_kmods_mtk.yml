@@ -38,6 +38,9 @@ jobs:
           cp -a modules/vendor common/vendor
           rm -rf common/kernel/oplus_cpu
           cp -a modules/vendor/oplus/kernel/cpu common/kernel/oplus_cpu
+          # oplus_locking 源码仓库里没有公开，至少补上 Kconfig 让 olddefconfig 保留相关配置
+          mkdir -p common/kernel/locking/oplus_locking
+          printf 'config OPLUS_LOCKING_STRATEGY\n\ttristate "locking strategy"\n\tdefault n\nconfig OPLUS_LOCKING_OSQ\n\tbool "locking osq"\n\tdefault n\nconfig OPLUS_LOCKING_MONITOR\n\tbool "locking monitor"\n\tdefault n\n' > common/kernel/locking/oplus_locking/Kconfig
           ls -la common/kernel/oplus_cpu common/vendor | head -10
 
       - name: toolchain (AOSP clang r416183b / 12.0.5)
