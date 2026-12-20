@@ -27,6 +27,18 @@ jobs:
           mv android_kernel_5.10_oneplus_mt6983-oneplus-mt6983_b_16.0.0_ace_2v common
           rm -f k.zip
 
+      - name: vendor modules source (oplus_cpu etc.)
+        run: |
+          aria2c -s16 -x16 -k1M \
+            https://github.com/OnePlusOSS/android_kernel_modules_oneplus_mt6983/archive/refs/heads/oneplus/mt6983_b_16.0.0_ace_2v.zip \
+            -o m.zip
+          unzip -q m.zip
+          mv android_kernel_modules_oneplus_mt6983-oneplus-mt6983_b_16.0.0_ace_2v modules
+          rm -f m.zip
+          cp -a modules/vendor common/vendor
+          ln -sfn ../../../vendor/oplus/kernel/cpu common/kernel/oplus_cpu
+          ls -la common/kernel/oplus_cpu common/vendor | head -10
+
       - name: toolchain (AOSP clang r416183b / 12.0.5)
         run: |
           aria2c -s16 -x16 \
