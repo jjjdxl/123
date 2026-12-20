@@ -44,6 +44,8 @@ static constexpr jint EGL_EXTENSIONS = 0x3055;
 
 struct Config {
     std::string pkg = CFG_PKG;
+    /* 包前缀列表（逗号分隔） */
+    std::string pkg_prefixes = CFG_PKG_PREFIXES;
     /* Build 字段（per-app 伪造） */
     std::string model = CFG_MODEL;
     std::string brand = CFG_BRAND;
@@ -153,6 +155,7 @@ static void parse_config(const std::string &txt)
         std::string v = line.substr(eq + 1);
         while (!v.empty() && (v.back() == '\r' || v.back() == ' ')) v.pop_back();
         if (k == "pkg") g_cfg.pkg = v;
+        else if (k == "pkgs") g_cfg.pkg_prefixes = v;
         else if (k == "model") g_cfg.model = v;
         else if (k == "brand") g_cfg.brand = v;
         else if (k == "manufacturer") g_cfg.manufacturer = v;
@@ -239,10 +242,19 @@ public:
         /* 前缀匹配：主进程和 :sub 子进程都要覆盖 */
         bool hit = false;
         if (name) {
-            const char *pkg = g_cfg.pkg.c_str();
-            size_t plen = g_cfg.pkg.size();
-            hit = (strcmp(name, pkg) == 0) ||
-                  (strncmp(name, pkg, plen) == 0 && name[plen] == ':');
+            /* 逗号分隔的前缀列表：主进程及其 :sub 子进程都命中 */
+            const std::string &list = g_cfg.pkg_prefixes;
+            size_t pos = 0;
+            while (pos <= list.size()) {
+                size_t comma = list.find(',', pos);
+                if (comma == std::string::npos) comma = list.size();
+                size_t len = comma - pos;
+                while (len > 0 && (list[pos] == ' ' || list[pos] == '\t')) { pos++; len--; }
+                while (len > 0 && (list[pos + len - 1] == ' ' || list[pos + len - 1] == '\t')) len--;
+                if (len > 0 && strncmp(name, list.c_str() + pos, len) == 0) { hit = true; break; }
+                if (comma == list.size()) break;
+                pos = comma + 1;
+            }
         }
         if (hit) LOGI("hit target: %s", name);
         if (name) env->ReleaseStringUTFChars(args->nice_name, name);
