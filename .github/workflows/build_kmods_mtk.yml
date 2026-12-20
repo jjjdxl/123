@@ -36,7 +36,7 @@ jobs:
           mv android_kernel_modules_oneplus_mt6983-oneplus-mt6983_b_16.0.0_ace_2v modules
           rm -f m.zip
           cp -a modules/vendor common/vendor
-          ln -sfn ../../../vendor/oplus/kernel/cpu common/kernel/oplus_cpu
+          ln -sfn ../../vendor/oplus/kernel/cpu common/kernel/oplus_cpu
           ls -la common/kernel/oplus_cpu common/vendor | head -10
 
       - name: toolchain (AOSP clang r416183b / 12.0.5)
