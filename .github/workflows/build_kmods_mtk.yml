@@ -38,11 +38,6 @@ jobs:
           cp -a modules/vendor common/vendor
           rm -rf common/kernel/oplus_cpu
           cp -a modules/vendor/oplus/kernel/cpu common/kernel/oplus_cpu
-          # oplus_locking 源码仓库里没有公开，至少补上 Kconfig 让 olddefconfig 保留相关配置
-          rm -rf common/kernel/locking/oplus_locking
-          mkdir -p common/kernel/locking/oplus_locking
-          printf 'config OPLUS_LOCKING_STRATEGY\n\ttristate "locking strategy"\n\tdefault n\nconfig OPLUS_LOCKING_OSQ\n\tbool "locking osq"\n\tdefault n\nconfig OPLUS_LOCKING_MONITOR\n\tbool "locking monitor"\n\tdefault n\n' > common/kernel/locking/oplus_locking/Kconfig
-          ls -la common/kernel/oplus_cpu common/vendor | head -10
 
       - name: toolchain (AOSP clang r416183b / 12.0.5)
         run: |
@@ -67,7 +62,42 @@ jobs:
               -d MODULE_SIG -d MODULE_SIG_ALL -d MODULE_SIG_FORCE \
               -d LOCALVERSION_AUTO \
               --set-str LOCALVERSION "-android12-9-o-g22d44d5ac523"
-          make -j$(nproc) O=out olddefconfig
+
+          # 自动补齐缺失的 oplus Kconfig（从 modules 仓库复制，找不到就占位）
+          ok=0
+          for i in $(seq 1 60); do
+            if make -j$(nproc) O=out olddefconfig > /tmp/kc.log 2>&1; then
+              echo "olddefconfig OK (iteration $i)"; ok=1; break
+            fi
+            p=$(grep -o 'can.t open file "[^"]*"' /tmp/kc.log | head -1 | sed 's/.*"\(.*\)"/\1/')
+            if [ -z "$p" ]; then
+              echo "olddefconfig failed, no missing-file error:"; tail -40 /tmp/kc.log; exit 1
+            fi
+            comp=$(echo "$p" | grep -o 'oplus_[a-z0-9_]*' | head -1)
+            name=${comp#oplus_}
+            if [ -n "$comp" ]; then
+              prefix=${p%%$comp*}
+              target="${prefix}${comp}"
+            else
+              target=$(dirname "$p")
+              name=$(basename "$target")
+            fi
+            echo "missing: $p -> target $target (modules dir: $name)"
+            rm -rf "$target"
+            mkdir -p "$target"
+            if [ -f "../modules/vendor/oplus/kernel/$name/Kconfig" ]; then
+              cp -a "../modules/vendor/oplus/kernel/$name/." "$target/"
+              echo "  copied from modules"
+            elif [ -d "../modules/vendor/oplus/kernel/$name" ]; then
+              cp -a "../modules/vendor/oplus/kernel/$name/." "$target/"
+              echo "  copied dir from modules"
+            else
+              mkdir -p "$(dirname "$p")"
+              : > "$p"
+              echo "  stubbed empty"
+            fi
+          done
+          [ "$ok" = 1 ] || { echo "Kconfig auto-fix did not converge"; exit 1; }
 
           # 假 symvers（MODVERSIONS=y 时 modpost 需要可查；CRC 之后会被清空）
           for s in register_kprobe unregister_kprobe register_kretprobe unregister_kretprobe \
