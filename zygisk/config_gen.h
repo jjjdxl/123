@@ -6,6 +6,9 @@
 /* 目标进程（前缀匹配） */
 #define CFG_PKG              "com.tencent.tmgp.dfm"
 
+/* 目标进程前缀（逗号分隔：腾讯游戏） */
+#define CFG_PKG_PREFIXES    "com.tencent.tmgp.,com.tencent.mf.uam,com.tencent.lolm,com.tencent.jkchess,com.tencent.KiHan,com.tencent.ig"
+
 /* Build 字段 */
 #define CFG_SPOOF_BUILD      1
 #define CFG_MODEL            "ALN-AL00"
