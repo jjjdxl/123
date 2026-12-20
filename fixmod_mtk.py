@@ -49,7 +49,7 @@ def fix(path):
     # 2) __versions 清空
     sec = e.get_section_by_name("__versions")
     if sec is not None:
-        idx = e.get_section_index("__versions")
+        idx = next(i for i, s in enumerate(e.iter_sections()) if s.name == "__versions")
         hdr = e.header.e_shoff + idx * e.header.e_shentsize
         old = struct.unpack_from("<Q", raw, hdr + 32)[0]
         struct.pack_into("<Q", raw, hdr + 32, 0)
